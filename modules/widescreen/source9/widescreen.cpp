@@ -2,6 +2,7 @@
 // Updated by TheGameratorT
 
 #include <nsmb_nitro.hpp>
+#include <nsmb/game/stage/camera.hpp>
 #include <nsmb/game/stage/layout/stagelayout.hpp>
 #include <nsmb/game/stage/layout/data/entrance.hpp>
 #include <nsmb/core/entity/scene.hpp>
@@ -34,12 +35,22 @@ namespace Widescreen
 			if (scast<u32>(Entrance::spawnEntrance[playerID]->flags & EntranceFlags::SubScreen) != 0)
 				return false;
 
-			// Do not apply widescreen if the camera is bound to a screen size smaller than the widescreen size
+			// Do not apply widescreen if the camera is bound to a width no larger than the DS screen
 
-			fx32 cameraLimitStart = rcast<fx32*>(0x020CAD6C)[playerID];
-			fx32 cameraLimitEnd = rcast<fx32*>(0x020CADEC)[playerID];
+			fx32 cameraBoundWidth;
+			if (Game::wrapType != WrapType::None)
+			{
+				// The game does not set the camera limits in wrap around levels
+				cameraBoundWidth = Game::wrapX + 1;
+			}
+			else
+			{
+				fx32 cameraLimitStart = rcast<fx32*>(0x020CAD6C)[playerID];
+				fx32 cameraLimitEnd = rcast<fx32*>(0x020CADEC)[playerID];
+				cameraBoundWidth = cameraLimitEnd - cameraLimitStart;
+			}
 
-			if (cameraLimitEnd - cameraLimitStart <= (304 << FX32_SHIFT))
+			if (cameraBoundWidth <= (256 << FX32_SHIFT))
 				return false;
 		}
 
@@ -55,6 +66,7 @@ namespace Widescreen
 extern "C"
 {
 	void CoopSym_fun0200738C();
+	void CoopSym_StageCamera_calcPosition(Vec3* out, StageCamera* camera, fx32 x, fx32 y, fx32 z);
 }
 
 ncp_call(0x02006F74)
@@ -91,6 +103,20 @@ void StageFX_customOamDraw(GXOamAttr* oamAttrs, s32 x, s32 y, OAM::Flags flags, 
 
 ncp_set_call(0x020FC200, 10, StageFX_customOamDraw)
 ncp_set_call(0x020FBCE8, 10, StageFX_customOamDraw)
+
+// The camera position also sets the range models wrap into, half the level width to each side of the screen's left edge.
+// Shift that range by the extra widescreen width so that models on the right of the screen do not wrap to the left.
+void StageCamera_customCalcPosition(Vec3* out, StageCamera* camera, fx32 x, fx32 y, fx32 z)
+{
+	fx32 wrapOffset = 0;
+	if (Game::wrapType == WrapType::Scrolling && Widescreen::shouldApply[Game::localPlayerID])
+		wrapOffset = (304 - 256) << FX32_SHIFT;
+
+	CoopSym_StageCamera_calcPosition(out, camera, x + wrapOffset, y, z);
+	out->x -= wrapOffset;
+}
+
+ncp_set_call(0x020CE36C, 10, StageCamera_customCalcPosition)
 
 ncp_asmfunc void Widescreen_ASM()
 {asm(R"(
