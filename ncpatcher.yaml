@@ -100,7 +100,7 @@ targets:
   arm9:
     build: build/arm9
     arena-lo: 0x02065F10
-    region-catalog: ${env.NSMBREF_ROOT}/overlays9.yaml
+    region-catalog: ${env.NSMBREF_ROOT}/regions9.yaml
     includes: ["${env.NSMB_NITRO_ROOT}/include", "${env.NSMBREF_ROOT}/include", build/generated/include]
     defines: [SDK_ARM9, arm9_start=0x021901E0]
     flags:
